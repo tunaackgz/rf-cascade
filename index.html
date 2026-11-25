@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RF Cascade">
-<meta name="description" content="RF and baseband cascade simulator: gain, NF, P1dB, IP3, signal levels, ADC check and input power sweep.">
+<meta name="description" content="RF and baseband cascade simulator: gain, NF, P1dB, IP3, signal levels, ADC check, input power sweep and PA efficiency.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -56,9 +56,12 @@ h2{font-family:var(--cond);font-weight:600;font-size:20px;margin:0}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
 .brand svg{width:34px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 h1{font-family:var(--cond);font-weight:600;font-size:28px;letter-spacing:.2px;margin:0;line-height:1}
+.brand{flex-wrap:wrap;row-gap:3px}
+.byline{align-self:flex-end;margin-bottom:2px;font-size:12.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+@media (max-width:640px){.byline{flex-basis:100%;margin:0 0 0 44px}}
 .namebox{display:flex;align-items:center;gap:8px}
 .namebox label{color:var(--muted);font-size:13px}
-#chainName{width:min(260px,52vw);padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-weight:500}
+#chainName{width:min(205px,52vw);padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-weight:500}
 .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap}
 .btn:hover:not(:disabled){border-color:var(--muted)}
@@ -344,6 +347,18 @@ svg.chart text{font-family:var(--font);font-variant-numeric:tabular-nums}
 #btnTheme .ic-light{display:none}
 :root[data-theme="dark"] #btnTheme .ic-light{display:block}
 :root[data-theme="dark"] #btnTheme .ic-dark{display:none}
+/* PA efficiency */
+.pae{padding:12px 16px 14px;margin-top:14px}
+.paegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;margin-top:4px}
+@media (max-width:760px){.paegrid{grid-template-columns:1fr}}
+.pflow{margin:14px 2px 0}
+.pflow .bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--panel2)}
+.pflow .bar i{display:block;height:100%}
+.pflow .lg{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--label);margin-top:6px}
+.pflow .lg b{color:var(--ink);font-weight:600}
+.pflow .ptop{font-size:12.5px;color:var(--label);margin-bottom:6px}
+.pflow .ptop b{color:var(--ink);font-weight:600}
+.pae .warnline{color:var(--bad);font-size:13px;font-weight:500;margin-top:6px}
 /* uncommitted numeric edits */
 input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:inset 0 0 0 1px var(--bad)!important}
 /* input power sweep */
@@ -402,7 +417,7 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1 11H7"/><path d="M7 3V19L19 11Z"/><path d="M19 11H23"/><path d="M23 11q2.5-6 5 0t5 0"/></svg>
-      <h1>RF Cascade Simulator</h1>
+      <h1>RF Cascade Simulator</h1><span class="byline">Designed By TunaBoy</span>
     </div>
     <div class="namebox"><label for="chainName">Chain name</label><input id="chainName" maxlength="60" autocomplete="off"></div>
     <div class="actions">
@@ -519,6 +534,21 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
           <span><svg viewBox="0 0 22 10"><path d="M1 5H21" style="stroke:var(--muted)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Required SNR</span></span></div></figure>
       </div>
     </div>
+  </section>
+
+  <section class="panel pae" id="paePanel" aria-label="PA efficiency">
+    <div class="panel-head"><h2>PA Efficiency</h2><span class="hint">Power-added efficiency and dissipated heat of a power amplifier, from its RF powers and DC supply. Independent of the chain above.</span></div>
+    <div class="paegrid">
+      <div>
+        <label class="kvin"><span>RF input power</span><input data-p="pin" inputmode="decimal" autocomplete="off"><em>dBm</em></label>
+        <label class="kvin"><span>RF output power</span><input data-p="pout" inputmode="decimal" autocomplete="off"><em>dBm</em></label>
+        <label class="kvin"><span>Supply voltage</span><input data-p="vdd" inputmode="decimal" autocomplete="off"><em>V</em></label>
+        <label class="kvin"><span>Supply current</span><input data-p="idd" data-step="0.05" inputmode="decimal" autocomplete="off"><em>A</em></label>
+        <p class="hint" style="margin-top:8px">PAE = (P<sub>out</sub> − P<sub>in</sub>) / P<sub>DC</sub>, drain efficiency η = P<sub>out</sub> / P<sub>DC</sub>, heat = P<sub>DC</sub> + P<sub>in</sub> − P<sub>out</sub> (harmonics and reflected power counted as heat).</p>
+      </div>
+      <div id="paeRes"></div>
+    </div>
+    <div class="pflow" id="paeFlow"></div>
   </section>
 
   <div class="notes">
@@ -982,7 +1012,7 @@ function layout(){
 let committing=false;
 const NUM_POS=POSF, NUM_NONNEG=NNEGF;
 const isNum=el=>!!el&&el.tagName==='INPUT'&&el.type!=='checkbox'&&!el.disabled&&
-  ((el.dataset.f&&el.dataset.f!=='link')||!!el.dataset.s||el.id==='swFrom'||el.id==='swTo');
+  ((el.dataset.f&&el.dataset.f!=='link')||!!el.dataset.s||!!el.dataset.p||el.id==='swFrom'||el.id==='swTo');
 function markPending(el){
   const cv=el.dataset.cv!=null?el.dataset.cv:el.defaultValue;
   if(el.value===cv){el.classList.remove('pending','bad');}else el.classList.add('pending');
@@ -1011,8 +1041,9 @@ document.addEventListener('keydown',e=>{
   } else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
     const v=parseVal(el.value); if(!isFinite(v))return;
     e.preventDefault();
-    const k=el.dataset.f||el.dataset.s;
-    let nv=Math.round((v+(k==='ord'||k==='bits'?1:(e.shiftKey?5:0.5))*(e.key==='ArrowUp'?1:-1))*100)/100;
+    const k=el.dataset.f||el.dataset.s||el.dataset.p, st0=el.dataset.step?parseFloat(el.dataset.step):0.5;
+    let nv=Math.round((v+(k==='ord'||k==='bits'?1:(e.shiftKey?st0*10:st0))*(e.key==='ArrowUp'?1:-1))*1000)/1000;
+    if((k==='vdd'||k==='idd')&&nv<0)return;
     if(k==='ord'){nv=Math.round(nv);if(nv<1||nv>10)return;}
     if(k==='bits'){nv=Math.round(nv);if(nv<1||nv>32)return;}
     if(NUM_NONNEG.includes(k))nv=Math.max(0,nv);
@@ -2047,6 +2078,41 @@ $('#fileIn').addEventListener('change',async e=>{
     setStatus(`Loaded “${state.name}”. Press Save to keep it.`,'warn');
   }catch(err){setStatus('Could not read the file: not a valid chain JSON','bad');}
 });
+
+/* ---------- PA efficiency (stand-alone calculator) ---------- */
+const PAE_KEY='rfcascade:pae';
+let pae={pin:20,pout:40,vdd:28,idd:0.8};
+try{const o=JSON.parse(localStorage.getItem(PAE_KEY)||'null');if(o)['pin','pout','vdd','idd'].forEach(k=>{if(fin(o[k]))pae[k]=o[k];});}catch(e){}
+const fmtW=w=>!fin(w)?'–':Math.abs(w)>=1?fmt(w,2)+' W':fmt(w*1000,Math.abs(w)>=0.01?1:2)+' mW';
+function renderPae(){
+  const pin=dbl(pae.pin)/1000, pout=dbl(pae.pout)/1000, pdc=pae.vdd*pae.idd;
+  const pae_=pdc>0?(pout-pin)/pdc*100:null, eta=pdc>0?pout/pdc*100:null, heat=pdc+pin-pout, gain=pae.pout-pae.pin;
+  const kv=(k,v,u,c,d)=>`<div class="kv" style="--c:${c}"><div class="kvr"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span></div>${d?`<div class="kd">${d}</div>`:''}</div>`;
+  const wv=w=>fmtW(w).split(' ');
+  $('#paeRes').innerHTML=kv('Gain',fmt(gain,2),'dB','var(--gain)',`P<sub>in</sub> ${fmtW(pin)}, P<sub>out</sub> ${fmtW(pout)}`)+
+    kv('DC power',wv(pdc)[0],wv(pdc)[1],'var(--muted)')+
+    kv('Drain efficiency',eta==null?'–':fmt(eta,1),'%','var(--sig)')+
+    kv('PAE',pae_==null?'–':fmt(pae_,1),'%','var(--op1)')+
+    kv('Dissipated heat',wv(heat)[0],wv(heat)[1],heat<0?'var(--bad)':'var(--im)',fin(heat)&&pdc>0?`${fmt(heat/(pdc+pin)*100,1)}% of the power going in`:'');
+  const tot=pdc+pin, el=$('#paeFlow');
+  if(!(tot>0)||heat<0){el.innerHTML=heat<0?'<div class="warnline">The output is larger than DC plus RF input power: check the values.</div>':'';return;}
+  const po=Math.max(0,pout/tot*100), hp=Math.max(0,100-po);
+  el.innerHTML=`<div class="ptop">Power in: DC <b>${fmtW(pdc)}</b> + RF <b>${fmtW(pin)}</b> = <b>${fmtW(tot)}</b></div>
+    <div class="bar" role="img" aria-label="Split of the input power into RF output and heat"><i style="width:${po}%;background:var(--sig)"></i><i style="width:${hp}%;background:var(--im);opacity:.75"></i></div>
+    <div class="lg"><span><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--sig);margin-right:6px"></span>RF out <b>${fmtW(pout)}</b> (${fmt(po,1)}%)</span>
+    <span><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--im);opacity:.75;margin-right:6px"></span>Heat <b>${fmtW(heat)}</b> (${fmt(hp,1)}%)</span></div>`;
+}
+document.querySelectorAll('#paePanel input[data-p]').forEach(inp=>{
+  inp.value=num(pae[inp.dataset.p]);
+  inp.addEventListener('input',()=>{
+    if(!committing){markPending(inp);return;}
+    const k=inp.dataset.p, v=parseVal(inp.value), ok=isFinite(v)&&((k!=='vdd'&&k!=='idd')||v>=0);
+    inp.classList.toggle('bad',!ok); if(!ok)return;
+    pae[k]=v; try{localStorage.setItem(PAE_KEY,JSON.stringify(pae));}catch(e){}
+    renderPae();
+  });
+});
+renderPae();
 
 /* ---------- light / dark background ---------- */
 function applyTheme(t){
