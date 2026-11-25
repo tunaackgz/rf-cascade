@@ -1,4 +1,10 @@
 <!doctype html>
+<!--
+  RF Cascade Simulator
+  Copyright (c) 2026 TunaBoy. All rights reserved.
+  Free to use at https://tunaackgz.github.io/rf-cascade/
+  Copying, modifying, redistributing or re-hosting this code is not permitted without written permission. See LICENSE.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -271,6 +277,7 @@ svg.chart text{font-family:var(--font);font-variant-numeric:tabular-nums}
 
 .notes{margin-top:18px;font-size:13px;color:var(--muted);max-width:100ch}
 .notes p{margin:4px 0}
+.legal{margin-top:14px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted);max-width:100ch}
 
 .overlay{position:fixed;inset:0;background:rgba(10,14,20,.42);display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 8vh) 14px 14px;z-index:30}
 .overlay[hidden]{display:none}
@@ -556,6 +563,7 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
     <p>Input P1dB and IIP3: 1/P<sub>in</sub> = Σ G<sub>preceding,i</sub> / P<sub>in,i</sub> (mW, linear). Output P1dB = input P1dB + G − 1 dB; OIP3 = IIP3 + G. IM3 per tone at a node = 3·P<sub>out</sub> − 2·OIP3. SFDR = ⅔·(IIP3 − input noise floor). Empty P1dB or IP3 means ideal.</p>
     <p>Sweep: the compressed curve is an estimate from the cascade output P1dB (Rapp model, p = 2); IM3 and SNDR use the small-signal intercept model. Noise floor = −174 dBm/Hz + 10·log₁₀(B) + NF + G (290 K). Sensitivity = input noise floor + required SNR. The switch on each card (and on a switched block's header) bypasses it: the part is replaced by an ideal thru so you can compare the chain with and without it. Numeric fields apply on Enter and stay red until applied; ↑/↓ steps 0.5, Shift+↑/↓ steps 5, Esc reverts. Drag a card or a switched block by its handle to reorder; Ctrl+Z / Ctrl+Shift+Z undo and redo.</p>
   </div>
+  <footer class="legal">© 2026 TunaBoy. All rights reserved. Free to use; copying, modifying or redistributing the code is not permitted. Results are for reference only and come with no warranty.</footer>
 </div>
 
 <div class="tip" id="tip" hidden></div>
