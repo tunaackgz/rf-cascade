@@ -1366,7 +1366,7 @@ function opInfo(st,p,bk){
   const ant=bk&&p.p1!=null?p.p1-bk.gBefore:null;
   return `A<sub>v</sub> <b>${sgnA}${fmt(p.av0,2)} V/V</b> (${fmt(20*Math.log10(p.av0),1)} dB), NF <b>${fmt(p.nf,1)} dB</b>`+
     `<br>f<sub>−3dB</sub> <b>${fmt(p.f3,0)} MHz</b>${fin(p.rin)?`, R<sub>in</sub> <b>${fmt(p.rin,0)} Ω</b>`:''}<br>${p.inTxt.charAt(0).toUpperCase()+p.inTxt.slice(1)}`+
-    `<br>Clip <b>${fin(p.vmax)?fmt(p.vmax,2)+' Vpp':'∞'}</b>${p.slewLim?' (slew)':''}`+(fin(p.vin)?` ⇐ <b>${fmtV(p.vin)}</b> in`:'')+
+    `<br>Clip <b>${fin(p.vmax)?fmt(p.vmax,2)+(st.type==='fda'?' Vppd':' Vpp'):'∞'}</b>${p.slewLim?' (slew)':''}`+(fin(p.vin)?` ⇐ <b>${fmtV(p.vin)}</b> in`:'')+
     (ant!=null&&fin(ant)?`<br>⇐ <b>${fmt(ant,1)} dBm</b> at chain input`:'')+
     (p.oip3!=null?`<br>OIP3 <b>${fmt(p.oip3,1)} dBm</b> (HD3 at ${fmtU(hdLevel(st))} Vpp)`:'');
 }
@@ -1382,12 +1382,14 @@ const fmtF=mhz=>mhz<1?fmtU(mhz*1000)+' kHz':fmtU(mhz)+' MHz';
 function genCard(s,col,o){
   let body='';
   const hdT='Datasheet HD3; assumed to be quoted at an output a little above half the supply (supply taken as swing + 1 V)';
+  const swT='Vppd = differential peak-to-peak output swing (OUT+ minus OUT−). From per-output datasheet limits Vmin…Vmax around the output common mode VOCM: '+
+    'per output = 2 × min(VOCM − Vmin, Vmax − VOCM), differential = 2 × per output. Example: 0.3…3.0 V with VOCM = 0.9 V gives 1.2 Vpp per output, 2.4 Vpp differential.';
   const opAmpFlds=(s,two)=>subFld('Op-amp')+fld('en','e<sub>n</sub>','nV/√Hz',s.en)+fld('in_','i<sub>n</sub>','pA/√Hz',s.in_)+
-    fld('gbw','GBW','MHz',s.gbw)+fld('sr','SR','V/µs',s.sr)+fld('vsw','Swing','Vpp',s.vsw)+fld('hd3','HD3','dBc',s.hd3,{title:hdT});
+    fld('gbw','GBW','MHz',s.gbw)+fld('sr','SR','V/µs',s.sr)+(s.type==='fda'?fld('vsw','Swing','Vppd',s.vsw,{title:swT}):fld('vsw','Swing','Vpp',s.vsw,{title:'Output swing of the single output, peak to peak'}))+fld('hd3','HD3','dBc',s.hd3,{title:hdT});
   switch(s.type){
     case 'bal':body=fld('il','IL','dB',s.il)+fld('ratio','Z ratio','1:n',s.ratio);break;
     case 'fda':body=fld('rf','R<sub>f</sub>','Ω',s.rf,{title:'Feedback resistor, each side'})+fld('rg','R<sub>g</sub>','Ω',s.rg,{title:'Gain resistor, each side'})+
-      fld('rt','R<sub>t</sub>','Ω',s.rt,{title:'Optional differential termination at the input; empty = none'})+'<span></span>'+opAmpFlds(s,true).replace('title="','title="Differential. ',0);break;
+      fld('rt','R<sub>t</sub>','Ω',s.rt,{title:'Optional differential termination at the input; empty = none'})+'<span></span>'+opAmpFlds(s,true);break;
     case 'opa':body=selFld('topo','Topology',[['noninv','Non-inverting'],['inv','Inverting']],s.topo,true)+
       fld('rf','R<sub>f</sub>','Ω',s.rf)+fld('rg','R<sub>g</sub>','Ω',s.rg)+fld('rt','R<sub>t</sub>','Ω',s.rt,{title:'Optional shunt termination at the input; empty = none'})+'<span></span>'+opAmpFlds(s,true);break;
     case 'aaf':{const act=s.tech==='active';
