@@ -1128,7 +1128,7 @@ function plines(st){
   const c=(x,d)=>x==null||!fin(x)?'∞':fmt(x,d==null?1:d);
   const ip3out=p.ip3==null?null:p.ip3+p.g;
   switch(st.type){
-    case 'adc':return [['FS',fmtU(st.vpp),'Vpp',P1],['fs',fmtU(st.fs),'MS/s',INK],['SINAD',fmtU(Math.round(st.sinad*100)/100),'dBFS',INK],['Noise',fmtN(p.adc.eAdc).replace(' nV/√Hz',''),'nV/√Hz',NF]];
+    case 'adc':return [['FS',fmtU(st.vpp),'Vppd',P1],['fs',fmtU(st.fs),'MS/s',INK],['SINAD',fmtU(Math.round(st.sinad*100)/100),'dBFS',INK],['Noise',fmtN(p.adc.eAdc).replace(' nV/√Hz',''),'nV/√Hz',NF]];
     case 'bal':return [['G',c(gs),'dB',G],['NF',fmtU(st.il),'dB',NF],['Ratio','1:'+fmtU(st.ratio),'',INK]];
     case 'fda':
     case 'opa':return [['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],['IP1dB',c(p.p1),'dBm',P1],['OIP3',c(ip3out),'dBm',I3]];
@@ -1409,7 +1409,7 @@ const anyCard=(s,col,o)=>RF.includes(s.type)?stageCard(s,col,o):genCard(s,col,o)
 function adcInfoHTML(s){const a=adcInfo(s);return `Full scale <b>${fmt(a.fsdbm,1)} dBm</b><br>NF <b>${fmt(a.nf,1)} dB</b>, ENOB <b>${fmt(a.enob,1)}</b>`;}
 function adcCard(s,col){
   const der=f=>s.sm!==f?{title:'Calculated from the other one; type here to enter this value instead'}:{};
-  const body=fld('vpp','FS','Vpp',s.vpp)+fld('rin','R<sub>in</sub>','Ω',s.rin)+fld('fs','f<sub>s</sub>','MS/s',s.fs)+fld('bits','Bits','',s.bits)+
+  const body=fld('vpp','FS','Vppd',s.vpp,{title:'Differential full-scale input, peak to peak (VIN+ minus VIN−), as given in the ADC datasheet. Each pin swings half of this around the common mode.'})+fld('rin','R<sub>in</sub>','Ω',s.rin,{title:'Differential input resistance between VIN+ and VIN− (internal plus any termination at the pins). Full scale in dBm is referred to this.'})+fld('fs','f<sub>s</sub>','MS/s',s.fs)+fld('bits','Bits','',s.bits)+
     fld('sinad','SINAD','dBFS',Math.round(s.sinad*100)/100,der('sinad'))+fld('enob','ENOB','bits',Math.round(sinad2enob(s.sinad)*100)/100,der('enob'))+
     fld('rser','R<sub>s</sub>','Ω',s.rser,{title:'Series resistor between the amplifier and the ADC, in each leg'});
   return cardShell(s,col,{adc:s.sm},`<span class="tlabel">ADC</span>`,body,true,`<div class="tools"><span></span><button data-act="del" title="Delete" aria-label="Delete">${ICON.del}</button></div>`);
@@ -1794,9 +1794,9 @@ function renderAdc(r){
   const f=(k,v)=>`<div class="fact"><span>${k}</span><b>${v}</b></div>`;
   el.innerHTML=`<div class="panel-head"><h2>ADC Check</h2><span class="badge ${kind}">${verdict}</span><span class="hint">Red: clipping or below sensitivity. Amber: within ${M} dB of either limit. Green: in between.</span></div>`+gauge+
     `<p class="advice" style="margin-top:0">${adv}</p><div class="facts">`+
-    f('Signal at ADC',`${fmt(a.dbfs,1)} dBFS (${fmtV(a.sigVpp)})`)+f('Peak headroom to full scale',`${fmt(a.peakHr,1)} dB`)+
+    f('Signal at ADC',`${fmt(a.dbfs,1)} dBFS (${fmtV(a.sigVpp)}d)`)+f('Peak headroom to full scale',`${fmt(a.peakHr,1)} dB`)+
     f('SNR margin over required',`${sgn(snrM,1)} dB`)+f('Max input before clipping',`${fmt(a.maxIn,1)} dBm`)+
-    f('ADC full scale',`${fmt(a.fsVpp,2)} Vpp`)+f('ADC input',a.iface)+f('SNR at ADC output',`${fmt(a.snrOut,1)} dB`)+
+    f('ADC full scale',`${fmt(a.fsVpp,2)} Vppd`)+f('ADC input',a.iface)+f('SNR at ADC output',`${fmt(a.snrOut,1)} dB`)+
     f('Front-end noise above ADC noise',`${sgn(a.margin,1)} dB`)+f('Noise at ADC pins: chain / ADC',`${fmtN(a.ePin)} / ${fmtN(a.eAdc)}`)+f('NF added at ADC (incl. folding)',`${fmt(a.nfDeg,2)} dB`)+
     f('Noise folding penalty',a.alias&&a.alias.b!=null?`${fmt(a.alias.pen,2)} dB (BW ${fmt(a.alias.b,1)} MHz)`:'not modelled')+
     f('Dynamic range (sensitivity to clip)',`${fmt(a.dr,1)} dB`)+
@@ -1946,7 +1946,7 @@ function renderSweep(r){
   if(fin(m.op1))ptsA.push({x:m.ip1,y:m.op1+off,color:'var(--p1)',label:`OP1dB ${fmt(m.op1+off,1)} ${U}`});
   if(fin(m.oip3))ptsA.push({x:m.iip3,y:m.oip3+off,color:'var(--ip3)',label:`OIP3 ${fmt(m.oip3+off,1)} ${U}`});
   plotXY($('#swA'),{W:$('#swFigA').clientWidth,H,xr:[x0,x1],yr:[yAlo,Math.max(...yAhiC)],xlabel:'Input power per tone (dBm)',ylabel:U==='dBV'?'Output (dBV, rms)':'Output power (dBm)',
-    series:serA,hlines:m.adc?[{y:m.adc.fs+off,color:'var(--bad)',dash:'6 3',label:`ADC FS ${fmt(m.adc.fsVpp,2)} Vpp`}]:[],points:ptsA,vlines:vl,regions});
+    series:serA,hlines:m.adc?[{y:m.adc.fs+off,color:'var(--bad)',dash:'6 3',label:`ADC FS ${fmt(m.adc.fsVpp,2)} Vppd`}]:[],points:ptsA,vlines:vl,regions});
   // plot B
   const peak=fin(m.sndrMax)?m.sndrMax:Math.min(m.snr(x1),m.J!=null?-m.J:Infinity);
   const yBlo=Math.min(0,S.snrReq-10), yBhi=Math.max(peak,S.snrReq)+20;
