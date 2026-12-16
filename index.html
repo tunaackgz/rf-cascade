@@ -354,18 +354,6 @@ svg.chart text{font-family:var(--font);font-variant-numeric:tabular-nums}
 #btnTheme .ic-light{display:none}
 :root[data-theme="dark"] #btnTheme .ic-light{display:block}
 :root[data-theme="dark"] #btnTheme .ic-dark{display:none}
-/* PA efficiency */
-.pae{padding:12px 16px 14px;margin-top:14px}
-.paegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;margin-top:4px}
-@media (max-width:760px){.paegrid{grid-template-columns:1fr}}
-.pflow{margin:14px 2px 0}
-.pflow .bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--panel2)}
-.pflow .bar i{display:block;height:100%}
-.pflow .lg{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--label);margin-top:6px}
-.pflow .lg b{color:var(--ink);font-weight:600}
-.pflow .ptop{font-size:12.5px;color:var(--label);margin-bottom:6px}
-.pflow .ptop b{color:var(--ink);font-weight:600}
-.pae .warnline{color:var(--bad);font-size:13px;font-weight:500;margin-top:6px}
 /* uncommitted numeric edits */
 input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:inset 0 0 0 1px var(--bad)!important}
 /* input power sweep */
@@ -542,21 +530,6 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
           <span><svg viewBox="0 0 22 10"><path d="M1 5H21" style="stroke:var(--muted)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Required SNR</span></span></div></figure>
       </div>
     </div>
-  </section>
-
-  <section class="panel pae" id="paePanel" aria-label="PA efficiency">
-    <div class="panel-head"><h2>PA Efficiency</h2><span class="hint">Power-added efficiency and dissipated heat of a power amplifier, from its RF powers and DC supply. Independent of the chain above.</span></div>
-    <div class="paegrid">
-      <div>
-        <label class="kvin"><span>RF input power</span><input data-p="pin" inputmode="decimal" autocomplete="off"><em>dBm</em></label>
-        <label class="kvin"><span>RF output power</span><input data-p="pout" inputmode="decimal" autocomplete="off"><em>dBm</em></label>
-        <label class="kvin"><span>Supply voltage</span><input data-p="vdd" inputmode="decimal" autocomplete="off"><em>V</em></label>
-        <label class="kvin"><span>Supply current</span><input data-p="idd" data-step="0.05" inputmode="decimal" autocomplete="off"><em>A</em></label>
-        <p class="hint" style="margin-top:8px">PAE = (P<sub>out</sub> − P<sub>in</sub>) / P<sub>DC</sub>, drain efficiency η = P<sub>out</sub> / P<sub>DC</sub>, heat = P<sub>DC</sub> + P<sub>in</sub> − P<sub>out</sub> (harmonics and reflected power counted as heat).</p>
-      </div>
-      <div id="paeRes"></div>
-    </div>
-    <div class="pflow" id="paeFlow"></div>
   </section>
 
   <div class="notes">
@@ -2121,40 +2094,7 @@ $('#fileIn').addEventListener('change',async e=>{
   }catch(err){setStatus('Could not read the file: not a valid chain JSON','bad');}
 });
 
-/* ---------- PA efficiency (stand-alone calculator) ---------- */
-const PAE_KEY='rfcascade:pae';
-let pae={pin:20,pout:40,vdd:28,idd:0.8};
-try{const o=JSON.parse(localStorage.getItem(PAE_KEY)||'null');if(o)['pin','pout','vdd','idd'].forEach(k=>{if(fin(o[k]))pae[k]=o[k];});}catch(e){}
-const fmtW=w=>!fin(w)?'–':Math.abs(w)>=1?fmt(w,2)+' W':fmt(w*1000,Math.abs(w)>=0.01?1:2)+' mW';
-function renderPae(){
-  const pin=dbl(pae.pin)/1000, pout=dbl(pae.pout)/1000, pdc=pae.vdd*pae.idd;
-  const pae_=pdc>0?(pout-pin)/pdc*100:null, eta=pdc>0?pout/pdc*100:null, heat=pdc+pin-pout, gain=pae.pout-pae.pin;
-  const kv=(k,v,u,c,d)=>`<div class="kv" style="--c:${c}"><div class="kvr"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span></div>${d?`<div class="kd">${d}</div>`:''}</div>`;
-  const wv=w=>fmtW(w).split(' ');
-  $('#paeRes').innerHTML=kv('Gain',fmt(gain,2),'dB','var(--gain)',`P<sub>in</sub> ${fmtW(pin)}, P<sub>out</sub> ${fmtW(pout)}`)+
-    kv('DC power',wv(pdc)[0],wv(pdc)[1],'var(--muted)')+
-    kv('Drain efficiency',eta==null?'–':fmt(eta,1),'%','var(--sig)')+
-    kv('PAE',pae_==null?'–':fmt(pae_,1),'%','var(--op1)')+
-    kv('Dissipated heat',wv(heat)[0],wv(heat)[1],heat<0?'var(--bad)':'var(--im)',fin(heat)&&pdc>0?`${fmt(heat/(pdc+pin)*100,1)}% of the power going in`:'');
-  const tot=pdc+pin, el=$('#paeFlow');
-  if(!(tot>0)||heat<0){el.innerHTML=heat<0?'<div class="warnline">The output is larger than DC plus RF input power: check the values.</div>':'';return;}
-  const po=Math.max(0,pout/tot*100), hp=Math.max(0,100-po);
-  el.innerHTML=`<div class="ptop">Power in: DC <b>${fmtW(pdc)}</b> + RF <b>${fmtW(pin)}</b> = <b>${fmtW(tot)}</b></div>
-    <div class="bar" role="img" aria-label="Split of the input power into RF output and heat"><i style="width:${po}%;background:var(--sig)"></i><i style="width:${hp}%;background:var(--im);opacity:.75"></i></div>
-    <div class="lg"><span><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--sig);margin-right:6px"></span>RF out <b>${fmtW(pout)}</b> (${fmt(po,1)}%)</span>
-    <span><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--im);opacity:.75;margin-right:6px"></span>Heat <b>${fmtW(heat)}</b> (${fmt(hp,1)}%)</span></div>`;
-}
-document.querySelectorAll('#paePanel input[data-p]').forEach(inp=>{
-  inp.value=num(pae[inp.dataset.p]);
-  inp.addEventListener('input',()=>{
-    if(!committing){markPending(inp);return;}
-    const k=inp.dataset.p, v=parseVal(inp.value), ok=isFinite(v)&&((k!=='vdd'&&k!=='idd')||v>=0);
-    inp.classList.toggle('bad',!ok); if(!ok)return;
-    pae[k]=v; try{localStorage.setItem(PAE_KEY,JSON.stringify(pae));}catch(e){}
-    renderPae();
-  });
-});
-renderPae();
+try{localStorage.removeItem('rfcascade:pae');}catch(e){}   // left over from the removed PA efficiency panel
 
 /* ---------- light / dark background ---------- */
 function applyTheme(t){
