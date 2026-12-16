@@ -803,6 +803,7 @@ const adcStd=st=>{const fsR=ldb(Math.pow(st.vpp/(2*Math.SQRT2),2)/st.rin*1000), 
   return {fsRin:fsR,nsdFS,nsdDbm:fsR+nsdFS,nfStd:fsR+nsdFS+174,ideal:6.02*st.bits+1.76};};
 const vppToDbm=(vpp,z)=>ldb(Math.pow(vpp/(2*Math.SQRT2),2)/z*1000);
 const dbmToVpp=(dbm,z)=>2*Math.SQRT2*Math.sqrt(dbl(dbm)/1000*z);
+function fmtVn(n){const s=fmtV(n.vpp);return n.dif&&s!=='–'?s+'d':s;}
 function fmtV(v){if(!fin(v))return '–';if(v>=1)return v.toFixed(2)+' Vpp';if(v>=1e-3)return (v*1e3).toPrecision(3)+' mVpp';return (v*1e6).toPrecision(3)+' µVpp';}
 function aafAtt(st,fM){const n=Math.max(1,Math.round(st.ord));let x;
   if(st.resp==='bpf'){if(!(fM>0))return Infinity;x=Math.abs(fM/st.fc-st.fc/fM)*st.fc/st.bw;}
@@ -900,14 +901,14 @@ function compute(entries){
   const nodes=[{g:0,nf:0,F:1,ip1:Infinity,op1:Infinity,iip3:Infinity,oip3:Infinity,iip2:Infinity,oip2:Infinity,sig:S.pin,noise:kTB,noiseTh:kTB,snr:S.pin-kTB,
     im3:null,imd:null,im2:null,imd2:null,hr:null,own:null,z:Z0,vrms:Math.sqrt(dbl(S.pin)/1000*Z0),jit:null,bb:false}];
   nodes[0].vpp=nodes[0].vrms*2*Math.SQRT2; nodes[0].en=Math.sqrt(dbl(kTB)/1000/B*Z0);
-  let G=0,F=1,iP=0,iI=0,i2=0,z=Z0,src={kind:'z',r:Z0},zref=null,bAl=null,irr=null,alias=null; const terms=[], byKey={};
+  let G=0,F=1,iP=0,iI=0,i2=0,z=Z0,src={kind:'z',r:Z0},zref=null,bAl=null,irr=null,alias=null,dif=false; const terms=[], byKey={};
   // RF / baseband boundary: output of the first (active) mixer or I/Q mixer; without one, the input of the first baseband block
   let bnd=null;
   entries.forEach((e,i)=>{if(bnd==null&&!e.off&&BBTYPES.includes(e.st.type))bnd=i;});
   entries.forEach((e,i)=>{
     const ctx={zin:z,f:fM,src,zref};
     const p=sp(e.st,e.off,ctx), gb=dbl(G), sigIn=S.pin+G;
-    byKey[e.st.key]={p:e.off?sp(e.st,false,ctx):p,zin:z,src,gBefore:G,bb:bnd!=null&&i>=bnd,col:i+1};
+    byKey[e.st.key]={p:e.off?sp(e.st,false,ctx):p,zin:z,src,gBefore:G,bb:bnd!=null&&i>=bnd,col:i+1,difIn:dif};
     let tA=0;
     if(p.adc){const half=e.st.fs/2;
       if(bAl!=null){const pen=Math.max(0,ldb(bAl/half));tA=F*(dbl(pen)-1);F+=tA;alias={b:bAl,pen};} else alias={b:null,pen:0};}
@@ -919,6 +920,8 @@ function compute(entries){
     if(p.irr!=null)irr=irr==null?p.irr:Math.min(irr,p.irr);
     G+=p.g;
     if(p.srcOut&&p.srcOut.kind==='v'){if(zref==null)zref=p.zrefNew||z; z=zref;} else z=p.zout||z;
+    // differential signal (display only): set by a diff amp or balun, kept through pass-through blocks, cleared by anything that re-drives the line
+    dif=e.off?dif:e.st.type==='bal'?true:(p.srcOut&&p.srcOut.diff)?true:(!p.srcOut||p.srcOut===src)?dif:false;
     src=p.srcOut||src;
     if(zref!=null&&src.kind==='z'){src={kind:'v',r:src.r||0};z=zref;}   // once in the voltage domain, stay there
     const nf=ldb(F), ip1=iP>0?-ldb(iP):Infinity, iip3=iI>0?-ldb(iI):Infinity, iip2=i2>0?-20*Math.log10(i2):Infinity;
@@ -931,7 +934,7 @@ function compute(entries){
     nodes.push({g:G,nf,F,ip1,op1:ip1+G-1,iip3,oip3,iip2,oip2,sig,noise,noiseTh,snr:sig-noise,
       im3:isFinite(oip3)?3*sig-2*oip3:null,imd:isFinite(oip3)?2*(oip3-sig):null,
       im2:isFinite(oip2)?2*sig-oip2:null,imd2:isFinite(oip2)?oip2-sig:null,hr,own,p,z,vrms,vpp:vrms*2*Math.SQRT2,
-      en:Math.sqrt(dbl(noiseTh)/1000/B*z),jit,bb:bnd!=null&&i+1>bnd,vdom:src.kind==='v'});
+      en:Math.sqrt(dbl(noiseTh)/1000/B*z),jit,bb:bnd!=null&&i+1>bnd,vdom:src.kind==='v',dif});
     terms.push({f:tF+tA,p:tP,i:tI});
   });
   const n=nodes.length-1, L=nodes[n], Fx=F-1;
@@ -1190,7 +1193,7 @@ function renderDiagram(r){
     return null;};
   const pl=(x,y,t,a)=>t?`<text class="dpow" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a||'middle'}">${t}</text>`:'';
   const vppOut=u=>{if(!nodes)return null;const c=u.k==='sw'?u.outCol:u.col;if(u.k!=='st'&&u.k!=='sw')return null;
-    if(u.k==='st'&&u.st.type==='adc')return null;const nd=nodes[c];return nd?fmtV(nd.vpp):null;};
+    if(u.k==='st'&&u.st.type==='adc')return null;const nd=nodes[c];return nd?fmtVn(nd):null;};
   let pow='', zone='';
   // tinted IF/baseband cells and the boundary marker
   let firstBB=true;
@@ -1366,7 +1369,7 @@ function opInfo(st,p,bk){
   const ant=bk&&p.p1!=null?p.p1-bk.gBefore:null;
   return `A<sub>v</sub> <b>${sgnA}${fmt(p.av0,2)} V/V</b> (${fmt(20*Math.log10(p.av0),1)} dB), NF <b>${fmt(p.nf,1)} dB</b>`+
     `<br>f<sub>−3dB</sub> <b>${fmt(p.f3,0)} MHz</b>${fin(p.rin)?`, R<sub>in</sub> <b>${fmt(p.rin,0)} Ω</b>`:''}<br>${p.inTxt.charAt(0).toUpperCase()+p.inTxt.slice(1)}`+
-    `<br>Clip <b>${fin(p.vmax)?fmt(p.vmax,2)+(st.type==='fda'?' Vppd':' Vpp'):'∞'}</b>${p.slewLim?' (slew)':''}`+(fin(p.vin)?` ⇐ <b>${fmtV(p.vin)}</b> in`:'')+
+    `<br>Clip <b>${fin(p.vmax)?fmt(p.vmax,2)+(st.type==='fda'?' Vppd':' Vpp'):'∞'}</b>${p.slewLim?' (slew)':''}`+(fin(p.vin)?` ⇐ <b>${fmtV(p.vin)}${bk&&bk.difIn?'d':''}</b> in`:'')+
     (ant!=null&&fin(ant)?`<br>⇐ <b>${fmt(ant,1)} dBm</b> at chain input`:'')+
     (p.oip3!=null?`<br>OIP3 <b>${fmt(p.oip3,1)} dBm</b> (HD3 at ${fmtU(hdLevel(st))} Vpp)`:'');
 }
@@ -1722,7 +1725,7 @@ function renderCharts(r){
             {color:'var(--im)',dash:'2 3',thin:true,labels:false,values:n.map(p=>p.im3)},
             {color:'var(--im2)',dash:'6 2 1 2',thin:true,labels:false,values:n.map(p=>p.im2)},
             {color:'var(--p1)',noLine:true,diamond:true,labels:false,values:n.map(p=>p.own)},
-            {color:'var(--sig)',values:n.map(p=>p.sig),lab:(v,i)=>n[i].bb?fmtV(n[i].vpp):fmt(v,1)}],
+            {color:'var(--sig)',values:n.map(p=>p.sig),lab:(v,i)=>n[i].bb?fmtVn(n[i]):fmt(v,1)}],
     bnd:r.bnd!=null?{col:r.bnd,left:'dBm',right:'Vpp labels'}:null,
     extra:n.map(p=>p.hr==null?null:{text:`Peak HR ${fmt(p.hr,1)} dB`,color:hrColor(p.hr)}),
     mark:r.worst&&r.worst.hr<3?{col:r.worst.col,color:r.worst.hr<0?'var(--bad)':'var(--warn)',text:flat.entries[r.worst.col-1].kind==='adc'?(r.worst.hr<0?'peaks clip':'peaks near FS'):(r.worst.hr<0?'peaks compress':'peaks near P1dB')}:null});
@@ -1746,7 +1749,7 @@ function renderSummary(r){
     kv('IP3<small>input / output</small>',N?io(L.iip3,L.oip3):'–','dBm','var(--ip3)')+
     (r.irr!=null?kv('Image rejection',fmt(r.irr,1),'dB','var(--im2)'):'');
   elT.innerHTML=
-    (L.bb?kv('Output level',fmtV(L.vpp).replace(/ (m|µ)?Vpp$/,''),fmtV(L.vpp).replace(/^[\d.]+ /,''),'var(--sig)',`${fmt(L.sig,1)} dBm, ${fmt(20*Math.log10(L.vrms),1)} dBV`):kv('Output level',fmt(L.sig,1),'dBm','var(--sig)'))+
+    (L.bb?kv('Output level',fmtVn(L).replace(/ (m|µ)?Vppd?$/,''),fmtVn(L).replace(/^[\d.]+ /,''),'var(--sig)',`${fmt(L.sig,1)} dBm, ${fmt(20*Math.log10(L.vrms),1)} dBV`):kv('Output level',fmt(L.sig,1),'dBm','var(--sig)'))+
     kv('Output SNR',fmt(L.snr,1),'dB','var(--sig)')+
     kv('IMD3',L.imd==null?'–':fmt(-L.imd,1),'dBc','var(--im)')+
     kv('SFDR',fmt(r.sfdr,1),'dB','var(--im)')+
@@ -1821,8 +1824,8 @@ function setHover(col,ev){
     row('var(--gain)',p.bb?'Gain (power, then voltage)':'Cumulative gain',fmt(p.gShow,2)+' dB')+row('var(--nf)','Cumulative NF',fmt(p.nf,2)+' dB')+
     (col?row('var(--p1)','Input P1dB',fmt(p.ip1,2)+' dBm')+row('var(--op1)','Output P1dB',fmt(p.op1,2)+' dBm')+
       row('var(--ip3)','Input IP3',fmt(p.iip3,2)+' dBm')+row('var(--ip3)','Output IP3',fmt(p.oip3,2)+' dBm'):'')+
-    (p.bb?row('var(--sig)','Signal per tone',fmtV(p.vpp)+' ('+fmt(20*Math.log10(p.vrms),1)+' dBV)')+row('var(--muted)','Noise density',fmtN(p.en))
-         :row('var(--sig)','Signal per tone',fmt(p.sig,1)+' dBm ('+fmtV(p.vpp)+')')+row('var(--muted)','Noise floor',fmt(p.noise,1)+' dBm')+row('var(--muted)','Noise density',fmtN(p.en)))+
+    (p.bb?row('var(--sig)','Signal per tone',fmtVn(p)+' ('+fmt(20*Math.log10(p.vrms),1)+' dBV)')+row('var(--muted)','Noise density',fmtN(p.en))
+         :row('var(--sig)','Signal per tone',fmt(p.sig,1)+' dBm ('+fmtVn(p)+')')+row('var(--muted)','Noise floor',fmt(p.noise,1)+' dBm')+row('var(--muted)','Noise density',fmtN(p.en)))+
     row('var(--sig)','SNR',fmt(p.snr,1)+' dB')+
     (p.imd!=null?row('var(--im)','IMD3',fmt(-p.imd,1)+' dBc'):'')+
     (p.imd2!=null?row('var(--im2)','IMD2',fmt(-p.imd2,1)+' dBc'):'')+
