@@ -21,7 +21,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -161,6 +160,7 @@ h1{font-family:var(--cond);font-weight:600;font-size:28px;letter-spacing:.2px;ma
 .dcell.hover{fill:var(--hover)}
 .bbzone{fill:var(--bbtint)}
 .dzone{font-size:11.5px;font-weight:600;fill:var(--muted);letter-spacing:.04em}
+.dnoise{font-size:10.5px;font-weight:500;fill:var(--nf);opacity:.9;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
 .dvpp{font-size:11px;font-weight:500;fill:var(--muted);paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
 .diq{font-size:11px;font-weight:600;fill:var(--sig)}
 .dblock,.armhit{cursor:pointer}
@@ -405,6 +405,7 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
   <symbol id="s-att" viewBox="0 0 60 32"><path d="M0 16H15M45 16H60"/><rect x="15" y="3" width="30" height="26" rx="2"/><path d="M19 16h3l2-6 3 12 3-12 3 12 3-12 2 6h3"/></symbol>
   <symbol id="s-adc" viewBox="0 0 60 32"><path d="M0 16H13"/><path d="M13 3H38L48 16L38 29H13Z"/><path d="M18 24h5v-4h5v-4h5v-4h5"/><path d="M48 16H60" stroke-dasharray="2 3"/></symbol>
   <symbol id="s-sw" viewBox="0 0 60 32"><path d="M0 16H9M51 16H60"/><path d="M12 16L20 9M48 16L40 9"/><circle cx="11" cy="16" r="2"/><circle cx="49" cy="16" r="2"/><path d="M22 8H38M22 24H38" /><circle cx="21" cy="8" r="1.6"/><circle cx="21" cy="24" r="1.6"/><circle cx="39" cy="8" r="1.6"/><circle cx="39" cy="24" r="1.6"/></symbol>
+  <symbol id="s-fda" viewBox="0 0 60 32"><path d="M0 10H18M0 22H18M37 13H60M37 19H60"/><path d="M18 3V29L44 16Z"/><path d="M21 8h4M23 6v4M21 24h4"/></symbol>
   <symbol id="s-opa" viewBox="0 0 60 32"><path d="M0 16H18M42 16H60"/><path d="M18 4V28L42 16Z"/><path d="M21 11h5M23.5 8.5v5M21 21h5"/></symbol>
   <symbol id="s-vga" viewBox="0 0 60 32"><path d="M0 16H18M42 16H60"/><path d="M18 4V28L42 16Z"/><path d="M14 28L40 3M35 3h5v5"/></symbol>
   <symbol id="s-flp" viewBox="0 0 60 32"><path d="M0 16H15M45 16H60"/><rect x="15" y="3" width="30" height="26" rx="2"/><path d="M19 10H30Q34.5 10 37 23"/></symbol>
@@ -463,7 +464,7 @@ input.pending,input.pending:focus{border-color:var(--bad)!important;box-shadow:i
   <p class="insight" id="insight"></p>
 
   <section class="panel diagram" id="diagWrap" aria-label="System block diagram">
-    <div class="panel-head"><h2>Block Diagram</h2><span class="hint">Blue values on the arrows are the signal level per tone at each output (dBm; in baseband dBm and dBV above the arrow, Vpp below), for the input power set above. Click a block to edit it; click an arm of a switched block to route the signal through it.</span></div>
+    <div class="panel-head"><h2>Block Diagram</h2><span class="hint">On each net: signal per tone in blue (dBm; in baseband also dBV above and Vpp below the arrow) and noise voltage density in red, for the input power set above. Click a block to edit it; click an arm of a switched block to route the signal through it.</span></div>
     <svg id="diag" role="img" aria-label="System block diagram"></svg>
   </section>
 
@@ -595,23 +596,24 @@ const TYPES={
   vga:   {label:'VGA',        def:{gset:10, gmax:26, gmin:-6, nfmax:9.5, nfsl:1, op1:16, ip3:38, ip3ref:'out'}},
   aaf:   {label:'Baseband filter', def:{tech:'passive', il:1, zf:50, nbw:null, av:1, rt:null, en:4, in_:1, rnet:1000, gbw:500, vsw:4, sr:500, hd3:-85}},
   bal:   {label:'Balun', def:{il:0.6, ratio:2}},
+  fda:   {label:'Diff amp', def:{rf:402, rg:200, rt:null, en:1.5, in_:3, gbw:1500, vsw:3.6, sr:3000, hd3:-90}},
   opa:   {label:'Op-amp', def:{topo:'noninv', rf:499, rg:499, rt:null, en:3.6, in_:1, gbw:560, vsw:3.5, sr:2800, hd3:-90}},
   adc:   {label:'ADC'},
   sw:    {label:'Switched block'}
 };
 const RF=['amp','switch','filter','mixer','att'];
 const LOSSY=['switch','filter','att'], IDEAL_LIN=['filter','att'];
-const SHORT={amp:'Amplifier',switch:'Switch',filter:'Filter',mixer:'Mixer',att:'Atten.',iqd:'I/Q mixer',vga:'VGA',aaf:'BB filter',bal:'Balun',opa:'Op-amp'};
+const SHORT={amp:'Amplifier',switch:'Switch',filter:'Filter',mixer:'Mixer',att:'Atten.',iqd:'I/Q mixer',vga:'VGA',aaf:'BB filter',bal:'Balun',opa:'Op-amp',fda:'Diff amp'};
 const symId=st=>st.type==='aaf'?(st.tech==='active'?'flp-a':'flp'):st.type;
-const ANALOG=['amp','switch','filter','mixer','att','iqd','vga','aaf','bal','opa'];
-const ADD_RF=['amp','switch','filter','mixer','att'], ADD_BB=['aaf','bal','opa'];
-const ADC_DEF={vpp:1.4,rin:100,fs:250,bits:14,sinad:70,sm:'sinad'};
+const ANALOG=['amp','switch','filter','mixer','att','iqd','vga','aaf','bal','opa','fda'];
+const ADD_RF=['amp','switch','filter','mixer','att'], ADD_BB=['aaf','bal','opa','fda'];
+const ADC_DEF={vpp:1.4,rin:100,fs:250,bits:14,sinad:70,sm:'sinad',rser:0};
 const sinad2enob=s=>(s-1.76)/6.02, enob2sinad=e=>6.02*e+1.76;
 const SET_DEF={pin:-60,bw:20,papr:6,snrReq:10,fbb:10,swFrom:null,swTo:null};
 const OPTF=['p1','ip3','ip2','vsw','op1','lo','rg','rt','hd3','nbw'];
 const POSF=['vpp','rin','fs','bits','sinad','enob','av','zo','gbw','sr','fc','bw','ratio','fbb','rl','zf','rg','rt','vhd','nbw'];
-const NNEGF=['nf','en','in_','rf','il','nfmax','nfsl','papr','rnet','ilg'];
-const Z0=50, K4T=1.6014e-20, BBTYPES=['opa','aaf','vga','bal'];
+const NNEGF=['nf','en','in_','rf','il','nfmax','nfsl','papr','rnet','ilg','rser'];
+const Z0=50, K4T=1.6014e-20, BBTYPES=['opa','fda','aaf','vga','bal'];
 const symSvg=(id,cls)=>`<svg viewBox="0 0 60 32" aria-hidden="true"><use href="#s-${id}" class="su ${cls||''}"/></svg>`;
 const ICON={
   left:'<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>',
@@ -662,8 +664,8 @@ function example(){
     newStage('amp',{name:'IF amp',g:15,nf:4,p1:0,ip3:28}),
     newStage('aaf',{name:'IF BPF / AAF',tech:'passive',il:1.5,nbw:41}),
     newStage('bal',{name:'Balun 1:2',il:0.5,ratio:2}),
-    newStage('opa',{name:'ADC driver',topo:'noninv',rf:402,rg:402,rt:100,en:3.6,in_:1,gbw:560,vsw:3.5,sr:2800,hd3:-82}),
-    newAdc({name:'ADC',vpp:1.7,rin:100,fs:250,bits:14,sinad:68.5})
+    newStage('fda',{name:'ADC driver',rf:402,rg:200,rt:100,en:1.5,in_:3,gbw:1500,vsw:3.6,sr:3000,hd3:-85}),
+    newAdc({name:'ADC',vpp:1.7,rin:200,fs:250,bits:14,sinad:68.5,rser:25})
   ]};
 }
 function exampleZeroIf(){
@@ -683,7 +685,7 @@ function exampleZeroIf(){
 const nOr=(v,def)=>(typeof v==='number'&&isFinite(v))?v:def;
 const nullOr=(v,def)=>(v===null)?null:(v===undefined?def:nOr(v,def));
 function normStage(s){
-  s=s||{}; const type=ANALOG.includes(s.type)?s.type:'amp', d=TYPES[type].def;
+  s=s||{}; if(s.type==='opa'&&s.topo==='fda')s=Object.assign({},s,{type:'fda'}); const type=ANALOG.includes(s.type)?s.type:'amp', d=TYPES[type].def;
   let nm=String(s.name==null?TYPES[type].label:s.name).slice(0,200);
   nm=nm.replace(/^Op-amp \/ FDA/,'Op-amp').replace(/^Balun \/ xfmr/,'Balun').replace(/^I\/Q mixer \(passive\)/,'I/Q mixer');
   const o={key:mkKey(),type,name:nm,off:!!s.off};
@@ -726,7 +728,7 @@ function normItem(s){
   if(s.type==='adc'){
     return {key:mkKey(),type:'adc',name:String(s.name||'ADC').slice(0,40),off:!!s.off,
       vpp:Math.max(1e-3,nOr(s.vpp,ADC_DEF.vpp)),rin:Math.max(1e-3,nOr(s.rin,ADC_DEF.rin)),fs:Math.max(1e-3,nOr(s.fs,ADC_DEF.fs)),
-      bits:Math.min(32,Math.max(1,Math.round(nOr(s.bits,ADC_DEF.bits)))),sinad:nOr(s.sinad,nOr(s.snr,ADC_DEF.sinad)),sm:s.sm==='enob'?'enob':'sinad'};
+      bits:Math.min(32,Math.max(1,Math.round(nOr(s.bits,ADC_DEF.bits)))),sinad:nOr(s.sinad,nOr(s.snr,ADC_DEF.sinad)),sm:s.sm==='enob'?'enob':'sinad',rser:Math.max(0,nOr(s.rser,0))};
   }
   return normStage(s);
 }
@@ -742,7 +744,7 @@ function normalize(o){
 }
 function strip(s){
   if(s.type==='sw')return {type:'sw',name:s.name,sel:s.sel,off:!!s.off,swIn:strip(s.swIn),swOut:strip(s.swOut),arms:s.arms.map(a=>({stages:a.stages.map(strip)}))};
-  if(s.type==='adc')return {type:'adc',name:s.name,off:!!s.off,vpp:s.vpp,rin:s.rin,fs:s.fs,bits:s.bits,sinad:s.sinad,sm:s.sm};
+  if(s.type==='adc')return {type:'adc',name:s.name,off:!!s.off,vpp:s.vpp,rin:s.rin,fs:s.fs,bits:s.bits,sinad:s.sinad,sm:s.sm,rser:s.rser};
   const o={type:s.type,name:s.name,off:!!s.off}; Object.keys(TYPES[s.type].def).forEach(k=>{o[k]=s[k];}); return o;
 }
 const reKey=o=>normItem(strip(o));
@@ -845,7 +847,7 @@ function opModel(st,ctx,fM,o){
   const vhd=hdLevel(st), pt=vppToDbm(vhd,zref);
   const oip3=st.hd3==null?null:pt+(Math.abs(st.hd3)-9.54)/2, oip2=null;
   return {g,nf:ldb(F),p1:clip==null?null:clip-g,ip3:oip3==null?null:oip3-g,ip2:oip2==null?null:oip2-g,oip3,oip2,zout:zref,zin:ctx.zin,zrefNew:zref,
-    srcOut:{kind:'v',r:0},entry,k,av,av0,avf,f3,vmax,slewLim:vslew<vsw,vin:isFinite(vmax)?vmax/avf:null,enIn:Math.sqrt(e2),rin,
+    srcOut:{kind:'v',r:0,diff:st.topo==='fda'},entry,k,av,av0,avf,f3,vmax,slewLim:vslew<vsw,vin:isFinite(vmax)?vmax/avf:null,enIn:Math.sqrt(e2),rin,
     inTxt:entry?`${srcTxt(src)}, ${st.rt==null?'no termination (high-Z)':'R<sub>t</sub> '+fmt(st.rt,0)+' Ω'}`:srcTxt(src)+(Rth>0?` (R<sub>th</sub> ${fmt(Rth,0)} Ω)`:'')};
 }
 function sp(st,off,ctx){
@@ -857,23 +859,32 @@ function sp(st,off,ctx){
   switch(st.type){
     case 'adc':{
       const vfs=st.vpp/(2*Math.SQRT2);
-      let fsdbm, iface;
-      if(vdom){fsdbm=vppToDbm(st.vpp,ctx.zref);iface='driven by an op-amp output (voltage)';}
-      else {const Rs=src.r, Rin=st.rin; fsdbm=ldb(Math.pow(vfs*(Rs+Rin)/Rin,2)/(4*Rs)*1000);
-        iface=`${fmt(Rs,0)} Ω source into R<sub>in</sub> ${fmt(Rin,0)} Ω`+(Math.abs(Rs-Rin)/Rin>0.02?` (divider ${fmt(20*Math.log10(Rin/(Rs+Rin))+6.0206,1)} dB vs. matched)`:'');}
-      // noise from SINAD (harmonics counted as noise: slightly pessimistic)
+      // the ADC's own noise is a voltage: full scale rms below SINAD, spread over fs/2 (independent of Rin)
+      const eAdc=vfs*Math.pow(10,-st.sinad/20)/Math.sqrt(st.fs*1e6/2);
+      if(vdom){
+        // driven by an amplifier (voltage source): optional series R in each leg forms a divider with Rin
+        const legs=src.diff?2:1, rs=(st.rser||0)*legs, k=st.rin/(st.rin+rs), g=20*Math.log10(k);
+        const eRs=rs>0?Math.sqrt(K4T*rs*st.rin/(rs+st.rin)):0;
+        const fsdbm=vppToDbm(st.vpp,ctx.zref)-g;                 // full scale referred to the amplifier output
+        const nHz=fsdbm-st.sinad-ldb(st.fs*1e6/2);
+        const a={fsdbm,nHz,nf:ldb(vF(g,eAdc*eAdc+eRs*eRs)),enob:sinad2enob(st.sinad),eAdc,eRs,k,rs,legs,pinK:k,
+          iface:rs>0?`driven by ${src.diff?'a diff amp':'an op-amp'} through ${legs>1?'2 × ':''}${fmtU(st.rser)} Ω (${fmt(g,2)} dB)`:`driven by ${src.diff?'a diff amp':'an op-amp'} output (voltage)`,...adcStd(st)};
+        return {g,nf:a.nf,p1:null,ip3:null,adc:a,zout:zin,zin,srcOut:src};}
+      const Rs=src.r, Rin=st.rin, fsdbm=ldb(Math.pow(vfs*(Rs+Rin)/Rin,2)/(4*Rs)*1000);
+      const iface=`${fmt(Rs,0)} Ω source into R<sub>in</sub> ${fmt(Rin,0)} Ω`+(Math.abs(Rs-Rin)/Rin>0.02?` (divider ${fmt(20*Math.log10(Rin/(Rs+Rin))+6.0206,1)} dB vs. matched)`:'');
       const nHz=fsdbm-st.sinad-ldb(st.fs*1e6/2);
-      const a={fsdbm,nHz,nf:ldb(1+dbl(nHz+174)),enob:sinad2enob(st.sinad),iface,...adcStd(st)};
+      const a={fsdbm,nHz,nf:ldb(1+dbl(nHz+174)),enob:sinad2enob(st.sinad),iface,eAdc,eRs:0,k:1,rs:0,legs:1,pinK:2*Rin/(Rs+Rin),...adcStd(st)};
       return {g:0,nf:a.nf,p1:null,ip3:null,adc:a,zout:zin,zin,srcOut:src};}
     case 'bal':{const g=-st.il;
       if(vdom){const gv=g+ldb(st.ratio);return {g:gv,nf:st.il,p1:null,ip3:null,zout:zin,zin,av:Math.pow(10,gv/20),srcOut:src};}
       return {g,nf:st.il,p1:null,ip3:null,zout:zin*st.ratio,zin,av:Math.sqrt(st.ratio)*Math.pow(10,g/20),srcOut:{kind:'z',r:zin*st.ratio}};}
     case 'opa':return opModel(st,ctx,fM,{kind:'amp'});
+    case 'fda':return opModel(Object.assign({},st,{topo:'fda'}),ctx,fM,{kind:'amp'});
     case 'aaf':{const bwF=st.nbw;   // the signal is assumed to be in the passband; only the noise bandwidth matters
       if(st.tech==='active'){const p=opModel(st,ctx,fM,{kind:'filter'});
         return Object.assign(p,{bwN:bwF==null?1.5708*p.f3:Math.min(bwF,1.5708*p.f3)});}
       if(vdom){const g=-st.il-6.0206;   // back-terminated by Z, loaded by Z: 6 dB divider + termination noise
-        return {g,nf:ldb(vF(g,K4T*st.zf/2)),p1:null,ip3:null,zout:zin,zin,bwN:bwF,srcOut:{kind:'v',r:st.zf/2},backTerm:true};}
+        return {g,nf:ldb(vF(g,K4T*st.zf/2)),p1:null,ip3:null,zout:zin,zin,bwN:bwF,srcOut:{kind:'v',r:st.zf/2,diff:!!src.diff},backTerm:true};}
       const g=-st.il;return {g,nf:Math.max(0,-g),p1:null,ip3:null,zout:zin,zin,bwN:bwF,srcOut:src};}
     case 'vga':{const lo=Math.min(st.gmin,st.gmax),hi=Math.max(st.gmin,st.gmax),g=Math.min(hi,Math.max(lo,st.gset));
       const nf=st.nfmax+st.nfsl*(hi-g);
@@ -888,7 +899,7 @@ function compute(entries){
   const S=state.set, B=S.bw*1e6, kTB=-174+ldb(B), fM=S.fbb;
   const nodes=[{g:0,nf:0,F:1,ip1:Infinity,op1:Infinity,iip3:Infinity,oip3:Infinity,iip2:Infinity,oip2:Infinity,sig:S.pin,noise:kTB,noiseTh:kTB,snr:S.pin-kTB,
     im3:null,imd:null,im2:null,imd2:null,hr:null,own:null,z:Z0,vrms:Math.sqrt(dbl(S.pin)/1000*Z0),jit:null,bb:false}];
-  nodes[0].vpp=nodes[0].vrms*2*Math.SQRT2;
+  nodes[0].vpp=nodes[0].vrms*2*Math.SQRT2; nodes[0].en=Math.sqrt(dbl(kTB)/1000/B*Z0);
   let G=0,F=1,iP=0,iI=0,i2=0,z=Z0,src={kind:'z',r:Z0},zref=null,bAl=null,irr=null,alias=null; const terms=[], byKey={};
   // RF / baseband boundary: output of the first (active) mixer or I/Q mixer; without one, the input of the first baseband block
   let bnd=null;
@@ -914,7 +925,7 @@ function compute(entries){
     const sig=S.pin+G, noiseTh=kTB+nf+G, oip3=iip3+G, oip2=iip2+G;
     const noise=noiseTh, jit=null;
     let hr=null, own=null;
-    if(p.adc){hr=p.adc.fsdbm-(sigIn+S.papr);own=p.adc.fsdbm;}
+    if(p.adc){hr=p.adc.fsdbm-(sigIn+S.papr);own=p.adc.fsdbm+p.g;}
     else if(fin(p.p1)){hr=p.p1-(sigIn+S.papr);own=p.p1+p.g-1;}
     const vrms=Math.sqrt(dbl(sig)/1000*z);
     nodes.push({g:G,nf,F,ip1,op1:ip1+G-1,iip3,oip3,iip2,oip2,sig,noise,noiseTh,snr:sig-noise,
@@ -941,7 +952,8 @@ function compute(entries){
     const a=nodes[n].p.adc, before=nodes[n-1], st=le.st, fsHz=st.fs*1e6;
     const adcNoise=a.nHz+ldb(B);
     const dbfs=before.sig-a.fsdbm;
-    res.adc={fs:a.fsdbm,fsVpp:st.vpp,rin:st.rin,iface:a.iface,mismatch:false,
+    const ePin=Math.sqrt(Math.pow(before.en*a.pinK,2)+a.eRs*a.eRs);
+    res.adc={fs:a.fsdbm,fsVpp:st.vpp,rin:st.rin,iface:a.iface,mismatch:false,ePin,eAdc:a.eAdc,
       sigVpp:st.vpp*Math.pow(10,dbfs/20),enob:a.enob,nfAdc:a.nf,dbfs,peakHr:a.fsdbm-(before.sig+S.papr),
       front:before.noise+(alias?alias.pen:0),adcNoise,margin:before.noise+(alias?alias.pen:0)-adcNoise,nfDeg:L.nf-before.nf,snrOut:L.snr,
       maxIn:a.fsdbm-before.g-S.papr,bwWarn:B>fsHz/2,gBefore:before.g,alias,jit:L.jit};
@@ -1116,11 +1128,12 @@ function plines(st){
   const c=(x,d)=>x==null||!fin(x)?'∞':fmt(x,d==null?1:d);
   const ip3out=p.ip3==null?null:p.ip3+p.g;
   switch(st.type){
-    case 'adc':{const a=adcStd(st);return [['FS',fmtU(st.vpp),'Vpp',P1],['fs',fmtU(st.fs),'MS/s',INK],['SINAD',fmtU(Math.round(st.sinad*100)/100),'dBFS',INK],['NF',c(a.nfStd),'dB',NF]];}
+    case 'adc':return [['FS',fmtU(st.vpp),'Vpp',P1],['fs',fmtU(st.fs),'MS/s',INK],['SINAD',fmtU(Math.round(st.sinad*100)/100),'dBFS',INK],['Noise',fmtN(p.adc.eAdc).replace(' nV/√Hz',''),'nV/√Hz',NF]];
     case 'bal':return [['G',c(gs),'dB',G],['NF',fmtU(st.il),'dB',NF],['Ratio','1:'+fmtU(st.ratio),'',INK]];
+    case 'fda':
     case 'opa':return [['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],['IP1dB',c(p.p1),'dBm',P1],['OIP3',c(ip3out),'dBm',I3]];
     case 'aaf':{const nb=['Noise BW',st.nbw==null?'–':fmtU(st.nbw),st.nbw==null?'':'MHz',INK];
-      return st.tech==='active'?[['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],['IP1dB',c(p.p1),'dBm',P1],nb]:[['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],nb];}
+      return st.tech==='active'?[['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],['IP1dB',c(p.p1),'dBm',P1],nb]:[['IL',fmtU(st.il),'dB',G],['NF',c(p.nf),'dB',NF],nb];}
     case 'vga':return [['G',c(gs),'dB',G],['NF',c(p.nf),'dB',NF],['IP1dB',c(p.p1),'dBm',P1],['OIP3',c(ip3out),'dBm',I3]];
     case 'iqd':return [['G',fmtU(st.g),'dB',G],['NF',fmtU(p.nf),'dB',NF],['IIP2',fmtU(st.ip2),'dBm',I3],['IRR',c(p.irr),'dB',INK]];
   }
@@ -1197,11 +1210,15 @@ function renderDiagram(r){
         pow+=pl((u.outX+v.inX)/2,u.ly-19,t)+(nd&&!(u.k==='st'&&u.st.type==='adc')?`<text class="dpow dbv" x="${((u.outX+v.inX)/2).toFixed(1)}" y="${(u.ly-7).toFixed(1)}" text-anchor="middle">${fmt(20*Math.log10(nd.vrms),1)} dBV</text>`:'');}
       else pow+=pl((u.outX+v.inX)/2,u.ly-7,t);
       if(u.vppWire){const vv=vppOut(u);if(vv)pow+=`<text class="dvpp" x="${((u.outX+v.inX)/2).toFixed(1)}" y="${u.ly+(dbl2?18:15)}" text-anchor="middle">${vv}</text>`;}
+      {const nd=nodes&&nodes[u.k==='sw'?u.outCol:u.k==='in'?0:u.col];
+        if(nd&&!(u.k==='st'&&u.st.type==='adc'))pow+=`<text class="dnoise" x="${((u.outX+v.inX)/2).toFixed(1)}" y="${u.ly+(u.vppWire?(dbl2?31:28):15)}" text-anchor="middle">${fmtN(nd.en)}</text>`;}
       if(dbl2&&!iqLabelled){iqLabelled=true;pow+=`<text class="diq" x="${((u.outX+v.inX)/2).toFixed(1)}" y="${u.ly+(u.vppWire?31:18)}" text-anchor="middle">I, Q ×2</text>`;}}
     else{const yr=u.top+u.rh-12, xr=Math.min(VW-4,u.outX+(CW-SW)/2-6), xl=Math.max(4,v.inX-(CW-SW)/2+6);
       const d=`M${u.outX} ${u.ly}H${xr}V${yr}H${xl}V${v.ly}H${v.inX-1}`;
       h+=`<path class="wire" d="${d}" marker-end="url(#ah)"/>`+(dbl2?`<path class="wire" d="${d}" transform="translate(3 3)"/>`:'');
-      pow+=pl(xr-4,yr+14,t,'end');}
+      pow+=pl(xr-4,yr+14,t,'end');
+      {const nd=nodes&&nodes[u.k==='sw'?u.outCol:u.k==='in'?0:u.col];
+        if(nd&&!(u.k==='st'&&u.st.type==='adc'))pow+=`<text class="dnoise" x="${(xr-4).toFixed(1)}" y="${(yr-4).toFixed(1)}" text-anchor="end">${fmtN(nd.en)}</text>`;}}
   }
   const L=r&&r.last, N=flat.entries.length;
   const sym=(id,x,yy,extra)=>`<use href="#s-${id}" class="su" x="${x-SW/2}" y="${yy-SH/2}" width="${SW}" height="${SH}" style="color:var(--ink);stroke-width:2${extra||''}"/>`;
@@ -1323,13 +1340,17 @@ function stageCard(s,col,o){
 function infoHTML(st){
   const bk=lastR&&lastR.byKey&&lastR.byKey[st.key], p=bk?bk.p:sp(st,false,{zin:Z0}), S=state.set;
   switch(st.type){
-    case 'adc':{const a=adcStd(st), en=sinad2enob(st.sinad);
-      let t=`Ideal SNR (${st.bits} bits) <b>${fmt(a.ideal,1)} dB</b><br>${st.sm==='enob'?`SINAD <b>${fmt(st.sinad,1)} dBFS</b>`:`ENOB <b>${fmt(en,2)} bits</b>`}`+
-        `<br>NSD <b>${fmt(a.nsdFS,1)} dBFS/Hz</b><br>NSD <b>${fmt(a.nsdDbm,1)} dBm/Hz</b> @ ${fmtU(st.rin)} Ω<br>ADC NF <b>${fmt(a.nfStd,1)} dB</b>`;
+    case 'adc':{const a=adcStd(st), en=sinad2enob(st.sinad), pa=p.adc, nd=bk&&lastR&&lastR.nodes[bk.col-1];
+      let t=`Ideal SNR (${st.bits} bits) <b>${fmt(a.ideal,1)} dB</b>`+
+        `<br>ADC input noise <b>${fmtN(pa.eAdc)}</b>`+
+        (nd?`<br>Chain noise at pins <b>${fmtN(Math.sqrt(Math.pow(nd.en*pa.pinK,2)+pa.eRs*pa.eRs))}</b>`:'')+
+        (pa.rs>0?`<br>R<sub>s</sub> ${pa.legs>1?'2 × ':''}${fmtU(st.rser)} Ω: <b>${fmt(20*Math.log10(pa.k),2)} dB</b>, adds ${fmtN(pa.eRs)}`:'')+
+        `<br>NSD <b>${fmt(a.nsdFS,1)} dBFS/Hz</b><br>ADC NF @ R<sub>in</sub> <b>${fmt(a.nfStd,1)} dB</b> (datasheet)`;
       if(st.sinad>a.ideal+0.05)t+=`<br><span style="color:var(--warn)">SINAD above the ideal SNR for ${st.bits} bits: check the datasheet values</span>`;
       return t;}
     case 'bal':return (bk&&bk.src.kind==='v'?'Voltage domain':`Z <b>${fmt(p.zin,0)} → ${fmt(p.zout,0)} Ω</b>`)+`<br>Voltage gain <b>×${fmt(p.av,2)}</b> (${fmt(20*Math.log10(p.av),1)} dB)`;
     case 'opa':return opInfo(st,p,bk);
+    case 'fda':return opInfo(st,p,bk);
     case 'aaf':{let t=st.nbw==null?'Not band-limiting (no noise BW)':`Limits noise to <b>${fmtU(st.nbw)} MHz</b>`;
       if(st.tech==='active')t+='<br>'+opInfo(st,p,bk);
       else if(p.backTerm)t+=`<br>Driven by an op-amp: back-terminated in ${fmt(st.zf,0)} Ω, −6 dB divider included`;
@@ -1351,7 +1372,12 @@ function opInfo(st,p,bk){
 }
 const inModeTxt=m=>m==='term'?'Input: terminated':m==='open'?'Input: high-Z (+6 dB)':m==='bridge'?'Input: driven by op-amp':'';
 function updateInfos(){cardsEl.querySelectorAll('[data-ci]').forEach(el=>{const f=findKey(el.dataset.ci);if(f)el.innerHTML=infoHTML(f.obj);});
+  cardsEl.querySelectorAll('input[data-f="rser"]').forEach(inp=>{const bk=lastR&&lastR.byKey[inp.closest('.card').dataset.key];
+    const on=!!(bk&&bk.src.kind==='v'), diff=on&&bk.src.diff;
+    inp.disabled=!on; inp.closest('.fld').title=on?'Series resistor between the amplifier and the ADC, in each leg':'Only used when an op-amp or diff amp drives the ADC';
+    const u=inp.closest('.fld').querySelector('em'); if(u)u.textContent=diff?'Ω/leg':'Ω';});
 }
+const fmtN=v=>{const n=v*1e9;return !isFinite(n)?'–':n>=1000?(n/1000).toPrecision(3)+' µV/√Hz':n.toPrecision(3)+' nV/√Hz';};
 const fmtF=mhz=>mhz<1?fmtU(mhz*1000)+' kHz':fmtU(mhz)+' MHz';
 function genCard(s,col,o){
   let body='';
@@ -1360,6 +1386,8 @@ function genCard(s,col,o){
     fld('gbw','GBW','MHz',s.gbw)+fld('sr','SR','V/µs',s.sr)+fld('vsw','Swing','Vpp',s.vsw)+fld('hd3','HD3','dBc',s.hd3,{title:hdT});
   switch(s.type){
     case 'bal':body=fld('il','IL','dB',s.il)+fld('ratio','Z ratio','1:n',s.ratio);break;
+    case 'fda':body=fld('rf','R<sub>f</sub>','Ω',s.rf,{title:'Feedback resistor, each side'})+fld('rg','R<sub>g</sub>','Ω',s.rg,{title:'Gain resistor, each side'})+
+      fld('rt','R<sub>t</sub>','Ω',s.rt,{title:'Optional differential termination at the input; empty = none'})+'<span></span>'+opAmpFlds(s,true).replace('title="','title="Differential. ',0);break;
     case 'opa':body=selFld('topo','Topology',[['noninv','Non-inverting'],['inv','Inverting']],s.topo,true)+
       fld('rf','R<sub>f</sub>','Ω',s.rf)+fld('rg','R<sub>g</sub>','Ω',s.rg)+fld('rt','R<sub>t</sub>','Ω',s.rt,{title:'Optional shunt termination at the input; empty = none'})+'<span></span>'+opAmpFlds(s,true);break;
     case 'aaf':{const act=s.tech==='active';
@@ -1373,14 +1401,15 @@ function genCard(s,col,o){
       fld('p1','IP1dB','dBm',s.p1)+ip3Fld(s)+fld('ip2','IIP2','dBm',s.ip2)+fld('lo','LO','dBm',s.lo,{title:'Information only'})+
       fld('gimb','ΔG','dB',s.gimb)+fld('pimb','Δφ','deg',s.pimb)+fld('zo','Z<sub>IF</sub>','Ω',s.zo);break;
   }
-  return cardShell(s,col,Object.assign({},o,{two:s.type==='opa'}),typeSel(s),body,true,toolsHTML(o));
+  return cardShell(s,col,Object.assign({},o,{two:s.type==='opa'||s.type==='fda'}),typeSel(s),body,true,toolsHTML(o));
 }
 const anyCard=(s,col,o)=>RF.includes(s.type)?stageCard(s,col,o):genCard(s,col,o);
 function adcInfoHTML(s){const a=adcInfo(s);return `Full scale <b>${fmt(a.fsdbm,1)} dBm</b><br>NF <b>${fmt(a.nf,1)} dB</b>, ENOB <b>${fmt(a.enob,1)}</b>`;}
 function adcCard(s,col){
   const der=f=>s.sm!==f?{title:'Calculated from the other one; type here to enter this value instead'}:{};
   const body=fld('vpp','FS','Vpp',s.vpp)+fld('rin','R<sub>in</sub>','Ω',s.rin)+fld('fs','f<sub>s</sub>','MS/s',s.fs)+fld('bits','Bits','',s.bits)+
-    fld('sinad','SINAD','dBFS',Math.round(s.sinad*100)/100,der('sinad'))+fld('enob','ENOB','bits',Math.round(sinad2enob(s.sinad)*100)/100,der('enob'));
+    fld('sinad','SINAD','dBFS',Math.round(s.sinad*100)/100,der('sinad'))+fld('enob','ENOB','bits',Math.round(sinad2enob(s.sinad)*100)/100,der('enob'))+
+    fld('rser','R<sub>s</sub>','Ω',s.rser,{title:'Series resistor between the amplifier and the ADC, in each leg'});
   return cardShell(s,col,{adc:s.sm},`<span class="tlabel">ADC</span>`,body,true,`<div class="tools"><span></span><button data-act="del" title="Delete" aria-label="Delete">${ICON.del}</button></div>`);
 }
 function renderCards(){
@@ -1409,7 +1438,7 @@ function renderCards(){
       </div>${inner}</div>`;
   });
   const adcOn=hasAdc();
-  const ADDL={iqd:'I/Q mixer<br>(passive)',bal:'Balun',opa:'Op-amp'};
+  const ADDL={iqd:'I/Q mixer<br>(passive)',bal:'Balun',opa:'Op-amp',fda:'Diff amp'};
   const ab=t=>`<button data-add="${t}"><span class="mini">${symSvg(t==='aaf'?'fbp':t)}</span><span>${ADDL[t]||TYPES[t].label}</span></button>`;
   h+=`<div class="addcard"><span class="add-title">Add to Chain</span><span class="add-sub">RF</span>${ADD_RF.map(ab).join('')}
     <button data-add="sw"><span class="mini">${symSvg('sw')}</span><span>Switched block</span></button>
@@ -1766,7 +1795,7 @@ function renderAdc(r){
     f('Signal at ADC',`${fmt(a.dbfs,1)} dBFS (${fmtV(a.sigVpp)})`)+f('Peak headroom to full scale',`${fmt(a.peakHr,1)} dB`)+
     f('SNR margin over required',`${sgn(snrM,1)} dB`)+f('Max input before clipping',`${fmt(a.maxIn,1)} dBm`)+
     f('ADC full scale',`${fmt(a.fsVpp,2)} Vpp`)+f('ADC input',a.iface)+f('SNR at ADC output',`${fmt(a.snrOut,1)} dB`)+
-    f('Front-end noise above ADC noise',`${sgn(a.margin,1)} dB`)+f('NF added at ADC (incl. folding)',`${fmt(a.nfDeg,2)} dB`)+
+    f('Front-end noise above ADC noise',`${sgn(a.margin,1)} dB`)+f('Noise at ADC pins: chain / ADC',`${fmtN(a.ePin)} / ${fmtN(a.eAdc)}`)+f('NF added at ADC (incl. folding)',`${fmt(a.nfDeg,2)} dB`)+
     f('Noise folding penalty',a.alias&&a.alias.b!=null?`${fmt(a.alias.pen,2)} dB (BW ${fmt(a.alias.b,1)} MHz)`:'not modelled')+
     f('Dynamic range (sensitivity to clip)',`${fmt(a.dr,1)} dB`)+
     `</div>${note}`+
@@ -1790,8 +1819,8 @@ function setHover(col,ev){
     row('var(--gain)',p.bb?'Gain (power, then voltage)':'Cumulative gain',fmt(p.gShow,2)+' dB')+row('var(--nf)','Cumulative NF',fmt(p.nf,2)+' dB')+
     (col?row('var(--p1)','Input P1dB',fmt(p.ip1,2)+' dBm')+row('var(--op1)','Output P1dB',fmt(p.op1,2)+' dBm')+
       row('var(--ip3)','Input IP3',fmt(p.iip3,2)+' dBm')+row('var(--ip3)','Output IP3',fmt(p.oip3,2)+' dBm'):'')+
-    (p.bb?row('var(--sig)','Signal per tone',fmtV(p.vpp)+' ('+fmt(20*Math.log10(p.vrms),1)+' dBV)')+row('var(--muted)','Noise density',fmt(p.en*1e9,2)+' nV/√Hz')
-         :row('var(--sig)','Signal per tone',fmt(p.sig,1)+' dBm ('+fmtV(p.vpp)+')')+row('var(--muted)','Noise floor',fmt(p.noise,1)+' dBm'))+
+    (p.bb?row('var(--sig)','Signal per tone',fmtV(p.vpp)+' ('+fmt(20*Math.log10(p.vrms),1)+' dBV)')+row('var(--muted)','Noise density',fmtN(p.en))
+         :row('var(--sig)','Signal per tone',fmt(p.sig,1)+' dBm ('+fmtV(p.vpp)+')')+row('var(--muted)','Noise floor',fmt(p.noise,1)+' dBm')+row('var(--muted)','Noise density',fmtN(p.en)))+
     row('var(--sig)','SNR',fmt(p.snr,1)+' dB')+
     (p.imd!=null?row('var(--im)','IMD3',fmt(-p.imd,1)+' dBc'):'')+
     (p.imd2!=null?row('var(--im2)','IMD2',fmt(-p.imd2,1)+' dBc'):'')+
